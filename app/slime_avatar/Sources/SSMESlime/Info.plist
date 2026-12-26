@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>ai.ssme.slime-avatar</string>
+    <key>CFBundleExecutable</key>
+    <string>SSMESlime</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleName</key>
+    <string>SSMESlime</string>
+    <key>CFBundleDisplayName</key>
+    <string>SSME Slime</string>
+    <key>CFBundleVersion</key>
+    <string>1.0.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.9.1</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>SSME turns Bluetooth on and connects your devices when you ask for it.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>SSME listens to what you ask by voice and passes it to the engine on this Mac.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>SSME turns your voice into text to do what you ask, and stops as soon as you speak.</string>
+</dict>
+</plist>

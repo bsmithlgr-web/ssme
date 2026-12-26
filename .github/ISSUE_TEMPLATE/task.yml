@@ -1,0 +1,24 @@
+name: A task that failed or worked
+description: Tell what you asked and what SSME did
+labels: [task]
+body:
+  - type: markdown
+    attributes:
+      value: Remove names, messages and private file contents before you send this.
+  - type: textarea
+    id: asked
+    attributes: {label: What did you ask, word for word?}
+    validations: {required: true}
+  - type: dropdown
+    id: result
+    attributes:
+      label: What happened?
+      options: [It worked, It failed and said so, It said it worked but it did not, It did something I did not ask, Something showed on my screen]
+    validations: {required: true}
+  - type: textarea
+    id: details
+    attributes: {label: What did you expect, and what did you see?}
+  - type: input
+    id: version
+    attributes: {label: Version and system, placeholder: "0.9.1, macOS 27, M3, NVIDIA"}
+    validations: {required: true}

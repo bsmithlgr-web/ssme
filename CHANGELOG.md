@@ -1,0 +1,30 @@
+# Changes
+
+## 0.9.1
+
+- "Show me" opens the work SSME made on the person's screen and explains it, instead of making it again.
+- The Trash and folders open at once, in the mirror or on the person's screen as they say.
+- Quitting SSME in the middle of its work leaves nothing on the screen.
+- A new document always starts on a new sheet; a total that counts nothing is refused by the engine itself.
+- An order, a purchase or a booking always asks, even when the request says "send it".
+- A figure that the evidence contradicts is never told.
+- The same failure met five times ends the task with a plain answer instead of sixty tries.
+- A drawing asked for the screen is drawn there and leaves after the time given.
+- The avatar keeps living while the engine restarts.
+- The invisible screen is fenced: a pointer that wanders into it is back in about 30 ms, and the screen returns to its corner by itself.
+- Windows of macOS that ask you something always come to your own screen.
+- A goal never holds a figure the person did not give, and additions written in a workbook are checked by the engine: a first trial from a fresh install had been pushed to a false total.
+- A misread picture can no longer speak against the exact content of a file.
+- Without a model key, SSME says so at once and how to add one.
+- Steps and answers follow the language of the request.
+- Video: the engine checks the length of a montage, and knows which file is to be made and which are given.
+
+## 0.9.0
+
+First public preview.
+
+- Invisible browser, files, and Mac applications on an invisible screen.
+- Borrowed mouse for windows on the person's screen, on request only.
+- Personal applications are veiled, and nothing unseen is erased.
+- SSME no longer says "created" when it only looked.
+- `./ssme update` looks for a new version.
