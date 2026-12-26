@@ -71,9 +71,10 @@ Chaque résultat a été ouvert et contrôlé par un autre programme ou à la ma
 | Sept tâches sur des sites de démonstration jamais vus | 7 sur 7 au premier passage, 102 s |
 | 11 tâches dans le style des démonstrations publiques | 9 sur 11 au dernier passage complet ; les deux ratées ont été réparées et rejouées avec succès |
 | Cinq montages vidéo : assembler, couper les silences, sous-titres, résumé, image animée | 1 sur 5 au départ ; chacun réussi à son dernier essai après réparations |
+| 16 tâches de tous les jours choisies par l'auteur, dans des applications, sur le web, dans des fichiers et les réglages | 10 sur 16 du premier coup. Les 6 autres ont réussi après réparation de SSME, une affiche après plusieurs essais de plus et un itinéraire sur le web au lieu de Plans. En chemin, il a dit « fait » pour plusieurs travaux faux ou inachevés, comme un total et une distance faux ; le moteur vérifie maintenant ces cas |
 | Numbers, écran allumé, surveillé toutes les 10 ms | un budget au total juste en 52 s, aucune fenêtre sur l'écran de la personne |
 | « Montre-moi le budget et explique sa formule » | sur l'écran de la personne en 12 s, explication juste |
-| Applications d'Apple | Notes, Numbers et TextEdit marchent. Calendrier et Rappels ne finissent pas encore leur tâche. Musique trouve une chanson, la lance et lit ses paroles, mais jouer un seul passage n'est pas prouvé. TV ouvre la fiche d'un film sur ton écran. Les autres restent à mesurer |
+| Applications d'Apple | Notes, Numbers, TextEdit, Calculator et Keynote marchent. Pages écrit et enregistre le bon texte sur une page simple : il ne met pas en page une affiche. Calendrier et Rappels ne finissent pas encore leur tâche. Musique trouve une chanson, la lance et lit ses paroles, mais jouer un seul passage n'est pas prouvé. TV ouvre la fiche d'un film sur ton écran. Les autres restent à mesurer |
 
 ## Vie privée
 
@@ -86,6 +87,8 @@ Chaque résultat a été ouvert et contrôlé par un autre programme ou à la ma
 
 - L'écran invisible utilise des fonctions de macOS qu'Apple ne documente pas. Une mise à jour du système peut le casser, et l'App Store le refuserait.
 - Une fenêtre peut encore apparaître un instant sur ton écran : quelques centièmes de seconde de temps en temps, environ 0,15 s la première fois qu'un dossier s'ouvre dans le miroir, et jusqu'à 0,2 s quand une application comme Numbers crée un document.
+- Keynote peut garder un nouveau document dans ton dossier iCloud au lieu de Documents/SSME, et SSME ne te le dit pas encore.
+- Avec une clé d'essai NVIDIA, Plans et Météo sont voilés : demande un trajet ou une météo sans nommer l'application, et SSME cherche sur le web.
 - Sur un site de messagerie, avec une clé d'essai NVIDIA, SSME peut écrire à quelqu'un mais pas lire tes conversations. C'est essayé sur une page de test ; l'envoi sur le vrai WhatsApp Web n'est pas encore confirmé.
 - Sans l'accord d'enregistrement de l'écran, SSME n'a pas d'yeux dans les applications : il lit le nom des boutons et ne peut pas viser une image.
 - Un jeu de mémoire de huit paires est gagné environ une fois sur cinq. Les diapositives à faire selon une consigne précise échouent encore plus souvent qu'elles ne réussissent.

@@ -117,6 +117,7 @@ final class MacSystem: NSObject, SCStreamDelegate {
         }
         let free = await Self.tool("/usr/bin/memory_pressure", ["-Q"]).text.split(separator: ":").last.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? "?"
         let disk = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+        if let told = await Self.tool("/usr/sbin/system_profiler", ["SPBluetoothDataType"]).text.firstMatch(of: #/State: (On|Off)/#) { lines.append("Bluetooth: \(told.output.1.lowercased())") }
         lines.append("memory: \(ProcessInfo.processInfo.physicalMemory >> 30) GB in all, \(free) free")
         lines.append("disk: \((disk?.volumeAvailableCapacityForImportantUsage ?? 0) / 1_000_000_000) GB free of \((disk?.volumeTotalCapacity ?? 0) / 1_000_000_000) GB")
         let battery = await Self.tool("/usr/bin/pmset", ["-g", "batt"]).text

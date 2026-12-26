@@ -14,6 +14,7 @@ FRAMES = ("/System/Library/PrivateFrameworks", "/System/Library/Frameworks", "/S
 KIN = {
     "MobileSMS": ("ChatKit", "Messages", "IMDaemonCore"), "FaceTime": ("ConversationKit", "FaceTime", "CommunicationsUI"), "Notes": ("Notes",), "AddressBook": ("Contacts", "AddressBook"),
     "iCal": ("Calendar", "EventKitUI"), "reminders": ("Reminders",), "mail": ("Mail", "Email"), "Photos": ("Photos", "PhotoLibrary"), "VoiceMemos": ("VoiceMemos",), "journal": ("Journal",),
+    "Maps": ("Maps", "MapsUI", "MapsSupport"), "weather": ("Weather", "WeatherUI", "WeatherCore", "WeatherFoundation"),
 }
 SPOKEN = ("en", "English", "Base", "fr", "French", "es", "Spanish", "pt", "Portuguese")
 ALWAYS = frozenset(
@@ -31,6 +32,13 @@ _TIMES = frozenset(
 _DATES = ("DateTimeArea", "DateField", "TimeField")
 _LINKS = frozenset("am pm at a from to de until".split())
 _CLOCK = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b|(?<![\d:.])\d{1,2}\s?[:h]\s?\d{2}(?::\d{2})?(?![\d:.])")
+
+
+_QUANTITY = re.compile(r"(about |env\w*\.? |≈ ?|~ ?)?\d[\d.,]*\s?(km|m|mi|miles?|h|hr|hrs|hours?|heures?|min|mins|minutes?)\b\.?", re.I)
+
+
+def _is_quantity(text: str) -> bool:
+    return bool(_QUANTITY.search(text)) and not re.sub(r"[\W_]+", "", _QUANTITY.sub("", text))
 
 
 def _is_time(text: str) -> bool:
@@ -142,7 +150,7 @@ class Veil:
     def open(self, text: str, listed: bool = False) -> bool:
         text = text.removeprefix("beside ")
         bare = _bare(text)
-        if _is_time(text):
+        if _is_time(text) or _is_quantity(text):
             return True
         if not bare or bare in self.labels and not listed or re.fullmatch(r"[\d ]{1,4}|no name at x \d+ y \d+", bare):
             return True

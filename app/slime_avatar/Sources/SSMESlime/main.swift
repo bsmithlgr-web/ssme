@@ -102,6 +102,9 @@ func runSmokeTest(daemonURL: String) -> Int32 {
     let noon = Calendar.current.date(bySettingHour: 12, minute: 5, second: 0, of: Date())!
     func code(_ rows: [String], _ names: [String] = ["instagram"]) -> String { (try? Codes.pick(from: rows, names: names, now: noon)) ?? "-" }
     guard assertCheck(code(["Instagram, 482 913 is your Instagram code. Don't share it., 12:03"]) == "482913", "A code just received was not found"),
+          assertCheck(Figures.read("fifty five point six two five") == "55.625" && Figures.read("fifteen point six two five + 40") == "15.625 + 40", "A number said in words was not read"),
+          assertCheck(Figures.inTheirPoint("Livre\tPrix\nA\t12,50\nB\t1,409\nTotal\t=SUM(B2:B3)", ".") == "Livre\tPrix\nA\t12.50\nB\t1,409\nTotal\t=SUM(B2:B3)" && Figures.inTheirPoint("9.70", ",") == "9,70", "A price was not written the way of this Mac"),
+          assertCheck(Figures.read("quinze virgule six deux cinq") == "15.625" && Figures.read("One more point about the plan") == "One more point about the plan" && Figures.read("1,409") == "1,409", "A sentence was taken for a number"),
           assertCheck(code(["Maman, on mange à 1230 ?, 12:04", "Instagram, Ton code est 48291, 12:01 PM"]) == "48291", "The right message was not chosen"),
           assertCheck(code(["Instagram, 482913 is your code, 09:10"]) == "-", "An old code was used"),
           assertCheck(code(["Instagram, 482913 is your code, Yesterday"]) == "-", "A code of yesterday was used"),

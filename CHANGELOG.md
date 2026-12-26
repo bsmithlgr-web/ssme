@@ -1,5 +1,24 @@
 # Changes
 
+## 0.9.3
+
+- A series of presses hits the right controls. Until now the list was numbered again after the first press, so the next ones could land on the neighbour: 125 ÷ 8 + 40 came out as 1,409. A series cut in the middle is never started again from the beginning.
+- SSME reads what the Mac consumes: battery, watts, the last time it was unplugged and the applications that cost the most.
+- A number that macOS says in words, such as "fifty five point six two five", is read as 55.625.
+- A formula typed outside of its cell is refused; SSME writes it in the cell itself.
+- Coordinates that were read nowhere are refused: SSME had once guessed the place of a city and given a false distance.
+- One page at a time: a page that was just opened is read before another replaces it.
+- A failure is never told as a success.
+- With a trial key, Maps and Weather are veiled and the past calculations of Calculator stay on your Mac.
+- The Delete key of a keypad no longer asks for your agreement.
+- A document that SSME already keeps up to date goes to the folder you ask for without another save window.
+- The state of the Mac says whether Bluetooth is on, without asking for a permission.
+- An error message no longer shows the model a name written in a window.
+- The window that saves a document no longer shows the model the names of your files, and Pages saves its documents.
+- The engine counts the tables of an open window itself: a false total or rows written twice are refused. So is a total in the answer that its own figures contradict.
+- Prices follow the decimal point of your Mac: "12,50" had been taken for a text, and the sum gave 0.
+- A document that could not be saved, or that still holds the sample text of a template, is not called done. SSME starts from a blank page unless you ask for a template.
+
 ## 0.9.2
 
 - WhatsApp Web opens every time. Until now it opened only the first time after the installation, then failed.

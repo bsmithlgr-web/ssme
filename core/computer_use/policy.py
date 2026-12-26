@@ -158,10 +158,15 @@ def only_ready(words: str) -> list[str]:
 
 HARMLESS_APPS = re.compile(r"^com\.apple\.(calculator|grapher|chess|dictionary|digitalcolormeter|fontbook)$", re.I)
 PERSONAL_APPS = re.compile(
-    r"^com\.apple\.(mail|mobilesms|notes|photos|addressbook|ical|reminders|facetime|safari|findmy|health|journal|voicememos|mobilephone)$"
+    r"^com\.apple\.(mail|mobilesms|notes|photos|addressbook|ical|reminders|facetime|safari|findmy|health|journal|voicememos|mobilephone|maps|weather)$"
     r"|whatsapp|telegram|signal|slack|discord|teams|outlook|zoom|chrome|firefox|bank|wallet",
     re.I,
 )
+
+
+def is_keypad(lines: list[str]) -> bool:
+    keys = {found[1] for line in lines if (found := re.match(r"a\d+ Button «(\d)»", line))}
+    return len(keys) >= 9
 
 
 def label_gate(name: str) -> Optional[Gate]:

@@ -71,9 +71,10 @@ Each result was opened and checked by a separate program or by hand, not taken f
 | Seven tasks on public demo sites never seen before | 7 of 7 at the first pass, 102 s |
 | 11 tasks in the style of public computer-use demos | 9 of 11 on the last full pass; the two failures were repaired and passed when replayed |
 | Five video jobs: join, cut silences, subtitles, summary, animated picture | 1 of 5 at first; each passed on its last try after repairs |
+| 16 everyday tasks chosen by the author, in applications, on the web, in files and settings | 10 of 16 at the first try. The 6 others passed once SSME was repaired, a poster after several more tries and a route on the web instead of in Maps. On the way it called several wrong or unfinished works done, such as a false total and a false distance; the engine now checks these cases |
 | Numbers, screen on, watched every 10 ms | a budget with a right total in 52 s, no window on the person's screen |
 | "Show me the budget and explain its formula" | on the person's screen in 12 s, explanation right |
-| Apple applications | Notes, Numbers and TextEdit work. Calendar and Reminders do not finish their task yet. Music finds a song, plays it and reads its words, but playing one passage alone is not proven. TV opens the page of a film on your screen. The others must be measured again |
+| Apple applications | Notes, Numbers, TextEdit, Calculator and Keynote work. Pages writes and saves the right text on a plain page: it does not lay out a poster. Calendar and Reminders do not finish their task yet. Music finds a song, plays it and reads its words, but playing one passage alone is not proven. TV opens the page of a film on your screen. The others must be measured again |
 
 ## Privacy
 
@@ -86,6 +87,8 @@ Each result was opened and checked by a separate program or by hand, not taken f
 
 - The invisible screen uses macOS functions that Apple does not document. A system update can break it, and the App Store would refuse it.
 - A window can still show on your screen for a moment: a few hundredths of a second now and then, about 0.15 s the first time a folder opens in the mirror, and up to 0.2 s when an application such as Numbers creates a document.
+- Keynote can keep a new document in your iCloud folder instead of Documents/SSME, and SSME does not tell you so yet.
+- With an NVIDIA trial key, Maps and Weather are veiled: ask for a route or a forecast without naming the application, and SSME looks on the web.
 - On a messaging site, with an NVIDIA trial key, SSME can write to somebody but not read your conversations. This was tried on a test page; sending on the real WhatsApp Web is not confirmed yet.
 - Without the Screen Recording right, SSME has no eyes in applications: it reads names of controls and cannot place a click on a picture.
 - A memory game of eight pairs is won about once in five tries. Slides made to a precise order still fail more often than they succeed.

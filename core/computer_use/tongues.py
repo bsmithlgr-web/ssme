@@ -33,6 +33,7 @@ SAID: dict[str, tuple[str, str, str]] = {
     "Capture l'écran": ("Takes a picture of the screen", "Captura la pantalla", "Captura a tela"),
     "Enregistre l'écran": ("Records the screen", "Graba la pantalla", "Grava a tela"),
     "S'occupe du Bluetooth": ("Takes care of Bluetooth", "Se ocupa del Bluetooth", "Cuida do Bluetooth"),
+    "Regarde ce que le Mac consomme": ("Looks at what the Mac consumes", "Mira lo que consume el Mac", "Olha o que o Mac consome"),
     "Règle le volume": ("Sets the volume", "Ajusta el volumen", "Ajusta o volume"),
     "Installe {target}": ("Installs {target}", "Instala {target}", "Instala {target}"),
     "Déplace {target}": ("Moves {target}", "Mueve {target}", "Move {target}"),

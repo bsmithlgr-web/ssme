@@ -206,11 +206,18 @@ final class AppHand {
                     try await strike(name, window, at, target)
                 }
             case "press_all":
-                for (index, ref) in (order["refs"] as? [String] ?? []).enumerated() {
-                    let target = try element(name, ref)
-                    guard let (window, at) = try await reach(name, target) else { throw Trouble(say: "one of these controls is outside of what the window shows") }
-                    lastPoint = at
-                    if index == 0 { try await strike(name, window, at, target) } else { try await MirrorScreen.tap(try app(name).processIdentifier, window, at: at, count: 1, right: false) }
+                let wanted = try (order["refs"] as? [String] ?? []).map { try element(name, $0) }, labels = wanted.map { called(look($0)) }
+                for (index, target) in wanted.enumerated() {
+                    do {
+                        guard called(look(target)) == labels[index] else { throw Trouble(say: "this control changed after the first presses") }
+                        guard let (window, at) = try await reach(name, target) else { throw Trouble(say: "this control is outside of what the window shows") }
+                        lastPoint = at
+                        if index == 0 { try await strike(name, window, at, target) } else { try await MirrorScreen.tap(try app(name).processIdentifier, window, at: at, count: 1, right: false) }
+                    } catch let trouble as Trouble {
+                        guard index > 0 else { throw trouble }
+                        try await Task.sleep(nanoseconds: 200_000_000)
+                        return ["ok": true, "pressed": index, "why": trouble.say, "lines": try see(name)]
+                    }
                     try await Task.sleep(nanoseconds: 45_000_000)
                 }
             case "act":
@@ -235,7 +242,7 @@ final class AppHand {
                     try await MirrorScreen.tap(try app(name).processIdentifier, window, at: at, count: 1, right: false)
                 }
                 try await Task.sleep(nanoseconds: 180_000_000)
-                try await asMine(name) { try fill(try app(name).processIdentifier, (order["text"] as? String ?? "").trimmingCharacters(in: .newlines) + "\n") }
+                try await asMine(name) { try fill(try app(name).processIdentifier, Figures.inTheirPoint((order["text"] as? String ?? "").trimmingCharacters(in: .newlines)) + "\n") }
                 try await Task.sleep(nanoseconds: 300_000_000)
             case "type":
                 let page = try await pageWithoutKeyboard(name), before = page.flatMap { value($0, kAXValueAttribute) as? String }, words = order["text"] as? String ?? ""
@@ -1315,7 +1322,7 @@ final class AppHand {
         guard let sheet = question(name) else { throw Trouble(say: "no question came to save this document; the menu that holds the file offers now: " + fileCommands(running).joined(separator: ", ")) }
         let own = running.bundleIdentifier == OwnOffice.identity
         if own, folder { return try await saveInOwnOffice(name, running, target, landed) }
-        guard let field = parts(sheet).first(where: { role($0) == kAXTextFieldRole || own && role($0) == kAXComboBoxRole }) else { throw Trouble(say: "nowhere to write the name") }
+        guard let field = parts(sheet).first(where: { (value($0, kAXIdentifierAttribute) as? String) == "saveAsNameTextField" }) ?? parts(sheet).first(where: { role($0) == kAXTextFieldRole || own && role($0) == kAXComboBoxRole }) else { throw Trouble(say: "nowhere to write the name") }
         let title = folder ? target.lastPathComponent : wanted
         if folder, !own {
             if let done = try await throughHome(name, running, sheet, field, target) { return done }
@@ -1477,10 +1484,25 @@ final class AppHand {
         try await asMine(name) { try key(try app(name).processIdentifier, "return") }
     }
 
+    private func besideList(_ sheet: AXUIElement, _ folder: String) -> AXUIElement? {
+        guard let side = parts(sheet).first(where: { role($0) == "AXOutline" && "\(value($0, kAXIdentifierAttribute) as? String ?? "") \(called(look($0)))".lowercased().contains("sidebar") }) else { return nil }
+        return parts(side).first { row in role(row) == kAXRowRole && parts(row).contains { role($0) == kAXStaticTextRole && plain(value($0, kAXValueAttribute) as? String ?? "") == folder } }
+    }
+
     private func throughHome(_ name: String, _ running: NSRunningApplication, _ sheet: AXUIElement, _ field: AXUIElement, _ target: URL) async throws -> String? {
-        let home = URL(fileURLWithPath: NSHomeDirectory()), mine = plain(FileManager.default.displayName(atPath: home.path))
+        var home = URL(fileURLWithPath: NSHomeDirectory()), mine = plain(FileManager.default.displayName(atPath: home.path))
+        let others = ["Downloads", "Documents", "Desktop"].map { home.appendingPathComponent($0) }
         let lists = parts(sheet).filter { role($0) == kAXPopUpButtonRole }
         func shows(_ list: AXUIElement) -> String { plain((value(list, kAXValueAttribute) as? String ?? "").filter { !["\u{2068}", "\u{2069}"].contains(String($0)) }) }
+        if let list = lists.first, shows(list) != mine, let row = besideList(sheet, mine) {
+            if AXUIElementSetAttributeValue(row, kAXSelectedAttribute as CFString, kCFBooleanTrue) != .success { _ = try await handPress(name, row) }
+            for _ in 0..<20 where shows(list) != mine { try await Task.sleep(nanoseconds: 80_000_000) }
+            if shows(list) != mine {
+                _ = try await handPress(name, row)
+                for _ in 0..<20 where shows(list) != mine { try await Task.sleep(nanoseconds: 80_000_000) }
+            }
+        }
+        Self.trace("\(name): saves in \(lists.first.map(shows) ?? "no list"), wants \(mine), beside \(besideList(sheet, mine) != nil), lists \(lists.count)")
         for list in lists.prefix(3) {
             if shows(list) != mine {
                 guard try await handPress(name, list) else { continue }
@@ -1489,7 +1511,13 @@ final class AppHand {
                     try await Task.sleep(nanoseconds: 100_000_000)
                     let rows = items(list)
                     row = rows.first { plain(value($0, kAXTitleAttribute) as? String ?? "") == mine }
-                    if rows.count > 3, row == nil { break }
+                    guard rows.count > 3, row == nil else { continue }
+                    for other in others where row == nil {
+                        let called = plain(FileManager.default.displayName(atPath: other.path))
+                        row = rows.first { plain(value($0, kAXTitleAttribute) as? String ?? "") == called }
+                        if row != nil { (home, mine) = (other, called) }
+                    }
+                    break
                 }
                 guard let row else {
                     AXUIElementPerformAction(list, kAXCancelAction as CFString)
@@ -2024,9 +2052,14 @@ final class AppHand {
         let running = try app(name)
         var lines: [String] = [], found: [String: AXUIElement] = [:], frame = CGRect.zero, popovers: [AXUIElement] = [], written = ("", CGRect.zero)
         grids[name] = [:]
+        let asking = question(name)
+        var asked = false
         func walk(_ element: AXUIElement, _ depth: Int) {
             guard lines.count < 420, depth < 30 else { return }
-            let seen = look(element)
+            let seen = look(element), enters = asking.map { CFEqual(element, $0) } ?? false
+            if enters { asked = true }
+            defer { if enters { asked = false } }
+            if asked, ["AXSplitGroup", "AXBrowser"].contains(seen.role) { return }
             if seen.role == kAXTableRole, let drawn = grid(name, element, seen, &found) {
                 lines += drawn
                 return
@@ -2051,7 +2084,7 @@ final class AppHand {
                 if !(title.isEmpty && seen.value.isEmpty) || seen.role == "AXTextArea" || seen.role == "AXTextField" || seen.role == "AXCell" {
                     let ref = "a\(found.count + 1)"
                     found[ref] = element
-                    let held = seen.value.isEmpty || seen.value == title ? "" : " = \(seen.value)"
+                    let held = seen.value.isEmpty || seen.value == title ? "" : " = \(Figures.read(seen.value))"
                     lines.append("\(ref) \(seen.role.dropFirst(2)) «\(title)»\(held)\(seen.selected ? " (selected)" : "")\(seen.enabled ? "" : " (disabled)")")
                 }
                 if whole, !title.isEmpty, seen.children.allSatisfy({ !["AXButton", "AXCheckBox", "AXPopUpButton", "AXTextField", "AXCell"].contains(value($0, kAXRoleAttribute) as? String ?? "") }) { return }

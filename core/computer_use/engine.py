@@ -48,6 +48,7 @@ from core.computer_use.policy import (
     draft_digest,
     fold,
     host_of,
+    is_keypad,
     is_private,
     market_order,
     only_ready,
@@ -61,12 +62,13 @@ from core.computer_use.roads import Roads
 from core.computer_use.veil import HAS_KEYBOARD, SHELVES, UNSEEN, Veil
 from core.computer_use.page_veil import FIELD_ROLES, ROW_ROLES, PageVeil, bare, is_messenger, only_writes
 from core.computer_use import lengths, passages
-from core.computer_use.sums import dead_totals, false_sums, sober
+from core.computer_use.sums import another_template, dead_totals, false_sums, in_the_chooser, samples_left, sober, table_faults, told_total
 from core.computer_use.tongues import told as in_tongue
 from core.computer_use.watch import CARD_SECONDS, Watches, card, same_news
 from core.computer_use.works import Works
 from core.journal.causal_journal import CausalJournal
 from core.missions.models import HandleLease, Permission, TargetBinding, new_id
+from runtime.energy import energy
 from runtime.files.documents import IWORK, Unreadable, iwork_pictures, page_html, read_text
 from runtime.files.hand import FileHand, FileTrouble
 from runtime.files.office import MADE, OFFICE, Office
@@ -131,8 +133,10 @@ _MAC_WORDS = (
 )
 ABOUT_THE_MAC = re.compile(_MAC_WORDS)
 MOUSE_LENT = "mouse_borrowed"
+APP_ORDERS = ("list", "open", "see", "press", "select", "write", "key", "menu", "play", "save", "quit", "tap", "type", "fill", "drag", "scroll")
 SYSTEM_STEPS = {
     "state": "Regarde l'état du Mac",
+    "energy": "Regarde ce que le Mac consomme",
     "stop_app": "Ferme {target}",
     "wallpaper": "Change le fond d'écran",
     "screenshot": "Capture l'écran",
@@ -167,6 +171,8 @@ _LIFE = (
     (r"notes|journal|bear|notion", r"\bnot|journal|memo"),
     (r"addressbook|contacts", r"contact|numero|phone|adresse|address"),
     (r"photo", r"photo|image|picture|album|foto"),
+    (r"\.weather$", r"\bmeteo|weather|temps qu|\btemps\b|forecast|clima|\btiempo\b|tempo\b"),
+    (r"\.maps$", r"\bplans?\b|\bmaps?\b|itinerair|\broute|trajet|direction|distance|\bruta|\brota"),
     (r"voicememos", r"dictaphone|voice|memo|enregistr|record"),
 )
 _SAVES_AS = re.compile(r"(?i)\b(save|export|enregistre\w*|exporte\w*|sauve\w*|guarda\w*|exporta\w*|salv\w*)\b.{0,160}\.(html?|txt|rtf|pages|numbers|key|xlsx|docx|pptx|pdf|csv|png)\b", re.S)
@@ -613,6 +619,24 @@ def sample_content(before: list[str], now: list[str]) -> list[str]:
     if len(theirs) < 2 or len(fresh) < 3 or theirs & set().union(*(figures(row) for row in fresh)):
         return []
     return [row.split("«", 1)[1].split("»", 1)[0] for row in fresh]
+
+
+_FALLS_SHORT = re.compile(
+    r"\b(pas|manque\w*|impossible|bloqu\w*|echou\w*|incomplet\w*|rate\w*|not|n't|cannot|can't|could not|missing|failed|unable|stuck|incomplete|no pud\w*|falta\w*|imposible|nao|falhou|impossivel)\b|\bn'"
+)
+_PAST_SUM = re.compile(r"^a\d+ (Row|Cell) «[\d\s.,()+\-−–×÷*/%√^πe]+ \| [\-−\d\s.,E∞]+»( \(selected\))?$")
+
+
+def without_past_sums(lines: list[str]) -> list[str]:
+    kept = [line for line in lines if not _PAST_SUM.match(line)]
+    return kept if len(kept) == len(lines) else [*kept, "(the past calculations of the person stay on this Mac and are not shown to you)"]
+
+
+_PLACE = re.compile(r"(-?\d{1,3}\.\d{3,})\s?(?:,|%2[Cc]|/)\s?(-?\d{1,3}\.\d{3,})")
+
+
+def places_in(text: str) -> list[tuple[str, str]]:
+    return [(a, b) for a, b in _PLACE.findall(text)]
 
 
 def nameless(lines: list[str], names: tuple[str, ...]) -> list[str]:
@@ -1062,6 +1086,8 @@ class ComputerUseEngine:
         self._app_held: dict[str, dict[str, asyncio.Lock]] = {}
         self._app_typed: dict[str, dict[str, list[str]]] = {}
         self._veils: dict[tuple[str, str], Veil] = {}
+        self._unseen: set[tuple[str, str]] = set()
+        self._unkept: dict[str, set[str]] = {}
         self._app_last: dict[tuple[str, str], str] = {}
         self._app_kept: dict[tuple[str, str], str] = {}
         self._app_looks: dict[str, Counter[str]] = {}
@@ -2822,6 +2848,8 @@ class ComputerUseEngine:
     async def _open_space(self, mission: ComputerMission) -> MissionSpace:
         existed = mission.mission_id in self.mirror.spaces
         target = mission.url or (mission.brief.start_url if mission.brief else "")
+        if not mission.url and set(places_in(target)) - set(places_in(mission.instruction)):
+            target = "/".join(target.split("/")[:3]) + "/"
         space = await self._until(mission, self.mirror.space(mission.mission_id, target))
         if mission.mission_id in self._views:
             self._views.remove(mission.mission_id)
@@ -2854,7 +2882,7 @@ class ComputerUseEngine:
 
     async def _app_view(self, mission: ComputerMission, frame: Frame) -> Frame:
         known, name = self._apps.get(mission.mission_id, {}), self._open_apps[-1] if self._open_apps else ""
-        if not self.hand_points() or self.on_hand is None or (mission.mission_id, name) in self._veils or name not in known or mission.url.startswith("http") or time.monotonic() < self._blind_until:
+        if not self.hand_points() or self.on_hand is None or (mission.mission_id, name) in self._veils or (mission.mission_id, name) in self._unseen or name not in known or mission.url.startswith("http") or time.monotonic() < self._blind_until:
             return frame
         told = await self._until(mission, self.on_hand({"do": "look", "app": name}))
         if not told.get("ok") or not told.get("image"):
@@ -2900,7 +2928,7 @@ class ComputerUseEngine:
             "model_decided",
             mission,
             "decided",
-            {"calls": [c.name for c in turn.calls], "note": turn.text[:300], "turn": mission.turns},
+            {"calls": [c.name for c in turn.calls], "asked": [json.dumps(c.args, ensure_ascii=False)[:200] for c in turn.calls], "note": turn.text[:300], "turn": mission.turns},
         )
         return turn
 
@@ -3432,7 +3460,9 @@ class ComputerUseEngine:
             return plain_words
         mission.usage.add(usage)
         words = plain_sentences(str(said.get("say") or ""))
-        return plain_words if not words or spoken and tongue(words) and tongue(words) != spoken else words
+        if not words or spoken and tongue(words) and tongue(words) != spoken:
+            return plain_words
+        return words if _FALLS_SHORT.search(fold(words)) else f"{plain_words} {words}"
 
     def _so_far(self, mission: ComputerMission, turn: Turn) -> str:
         done = "\n- ".join([s.label for s in mission.steps[-25:]] or ["nothing yet"])
@@ -3519,6 +3549,10 @@ class ComputerUseEngine:
             call = self._into_the_field(space, turn.calls[index - 1] if index else None, call)
             if index and self._twice(space, turn.calls[index - 1], call):
                 results.append(ToolResult(call, "The same click was already made in this turn. It was not repeated: look at its result first."))
+                continue
+            if call.name == "open_url" and any(r.call.name == "open_url" and not r.error and not r.skipped for r in results) and not any(r.call.name == "read_page" for r in results):
+                results.append(ToolResult(call, "Not opened yet: one page at a time. The page you opened first is in front of you now: read it, and go elsewhere only if it does not hold the answer.", skipped=True))
+                halted = True
                 continue
             wanted = self._adds(space, call)
             if wanted:
@@ -3704,6 +3738,8 @@ class ComputerUseEngine:
         if place is not None and place.suffix.lower() in (".html", ".htm") and mission.url.startswith("http"):
             place, path = None, ""
         if place is None and path and not mission.url.startswith("http"):
+            if Path(path).expanduser().is_dir():
+                return ToolResult(call, f"{path[:80]} is a folder: look sees one picture or one document. The folders of the person are listed with files; those of the system are not read. For the state or the energy of the Mac use mac_system.", error=True)
             return ToolResult(call, f"no file called {path[:80]}; give its exact path, such as Desktop/photo.jpg", error=True)
         if place is not None:
             await self._may_read(mission, space, place)
@@ -4446,8 +4482,15 @@ class ComputerUseEngine:
             raise ValueError("The SSME application is not running, so Mac applications cannot be used now.")
         args = {**args, **_SAME_GESTURE.get(args["action"], {})}
         action, name = args["action"], args.get("app", "").strip()
+        if action in ("fill", "type", "write") and not re.search(r"[\n\t]", args.get("text", "")) and re.search(r"\\[nt]", args.get("text", "")):
+            args = {**args, "text": args["text"].replace("\\t", "\t").replace("\\n", "\n")}
         if action == "key" and as_keys(args.get("text", "")):
             args = {**args, "text": as_keys(args["text"])}
+        if action == "wait":
+            await self._until(mission, asyncio.sleep(1.5))
+            action = args["action"] = "see"
+        if action not in APP_ORDERS:
+            raise ValueError(f"There is no action {action}, and nothing was done. The actions are {', '.join(APP_ORDERS)}. To change what cells of a table hold, use fill with ref the first cell, such as A5, and the new values: they take the place of the old ones.")
         if action == "see":
             looks = self._app_looks.setdefault(mission.mission_id, Counter())
             looks[name] += 1
@@ -4518,6 +4561,8 @@ class ComputerUseEngine:
         gate = label_gate(label.rsplit(">", 1)[-1]) if action in ("press", "menu", "tap") else None
         if action in ("press", "tap") and re.fullmatch(r"(replace|remplacer|reemplazar|substituir|overwrite|ecraser)", fold(label).strip()) and not asked_for(mission.instruction, "delete"):
             raise ValueError("A document of that name already exists and it may be the person's: never replace it. Press Cancel and give another name, such as the same one followed by 2.")
+        if gate is not None and gate.category == "delete" and is_keypad(known.get(name, [])):
+            gate = None
         gate = gate or self._goes_out(identity, action, label if line else "", args.get("text", ""))
         if veil is not None:
             erases = gate is not None and gate.category == "delete"
@@ -4540,6 +4585,13 @@ class ComputerUseEngine:
             await self._may_read(mission, space, path)
             self._remember_as_it_was(mission, path)
             args = {**args, "text": str(await asyncio.to_thread(self._on_my_desk, mission, path))}
+        if action == "key" and (mission.mission_id, name) in self._app_kept and re.fullmatch(r"cmd\+s", args.get("text", "").lower().replace(" ", "")) and await self._keep(mission, name):
+            return f"Saved by the engine itself as {self.files.show(Path(self._app_kept[(mission.mission_id, name)]))}. It is done again after each change: do not save again. For another folder or name use save."
+        in_table = action == "type" and any(line.startswith("[Table]") for line in known.get(name, []))
+        if in_table and re.match(r"(?i)\s*(tab|return|enter|down|right)\s*(\n|\t|$)", args.get("text", "")):
+            raise ValueError("Nothing was written: type writes these words as they are. Use fill, with ref the exact name of the first cell, such as A5: a tab goes to the next cell and a new line to the next row.")
+        if in_table and re.search(r"(^|\s)=\s*\w+\(|^\s*=", args.get("text", "")):
+            raise ValueError("Nothing was written: a formula goes in its own cell. Use fill, with ref the exact name of the cell, such as B6, and the formula as text: it takes the place of what the cell holds. If the formula editor is open, press Cancel first.")
         if action == "type":
             said = " ".join(fold(args.get("text", "")).split())
             typed = self._app_typed.setdefault(mission.mission_id, {}).setdefault(name, [])
@@ -4565,7 +4617,7 @@ class ComputerUseEngine:
         if told.get("why") == "busy":
             raise ValueError("The person is working in this application at this moment, so you waited and left it alone. Try once more, or finish and say that you will do it when they have finished.")
         if not told.get("ok"):
-            raise ValueError(str(told.get("why")))
+            raise ValueError(self._why(mission, name, told))
         loose = self._app_unsaved.setdefault(mission.mission_id, set())
         (loose.add if told.get("unsaved") and action != "quit" else loose.discard)(name)
         if len(told.get("at") or []) == 2:
@@ -4719,6 +4771,20 @@ class ComputerUseEngine:
         path = self._file(space, text)
         if not path.parent.is_dir():
             raise ValueError(f"There is no folder {self.files.show(path.parent)}.")
+        kept = Path(self._app_kept.get((mission.mission_id, name)) or "/")
+        if kept.is_file() and path.suffix.lower() in ("", kept.suffix.lower()) and await self._keep(mission, name):
+            final = path if path.suffix else path.with_name(path.name + kept.suffix)
+            if final == kept:
+                return f"Saved as {self.files.show(kept)}. The engine keeps it up to date by itself."
+            if final.exists() and not self.files.is_mine(final):
+                final = self.files.free(final)
+            self._remember_as_it_was(mission, final)
+            self.files.mine.add(str(final))
+            await asyncio.to_thread(self.files.put_back, kept, final)
+            self._touched.setdefault(mission.mission_id, []).append(final)
+            self._done.setdefault(mission.mission_id, []).append(f"{name} saved {self.files.show(final)}, {final.stat().st_size} bytes on the disk")
+            self._note_window(mission, name, "save", str(final), [])
+            return f"Saved as {self.files.show(final)}." + ("" if final.stem == path.stem else f" The name {path.name} was taken by a file that is not yours, so it is called {final.name}: say it.")
         self._remember_as_it_was(mission, path)
         told = await self.on_hand({"do": "save", "app": name, "text": str(self._through_my_desk(mission, path))})
         if not told.get("ok"):
@@ -4747,10 +4813,12 @@ class ComputerUseEngine:
         told = await self.on_hand({"do": "save", "app": name, "text": "" if (mission.mission_id, name) in self._app_kept else str(self._through_my_desk(mission, place))})
         if not told.get("ok"):
             self._note_window(mission, name, "save", f"failed: {told.get('why')}", [])
+            self._unkept.setdefault(mission.mission_id, set()).add(name)
             return False
+        self._unkept.get(mission.mission_id, set()).discard(name)
         if told.get("file") and (mission.mission_id, name) not in self._app_kept:
             told["file"] = str(await asyncio.to_thread(self._deliver, mission, Path(str(told["file"])), place))
-        self._app_kept[(mission.mission_id, name)] = str(told.get("file") or "")
+        self._app_kept[(mission.mission_id, name)] = self._app_kept.get((mission.mission_id, name)) or str(told.get("file") or "")
         await asyncio.to_thread(self._back_home, mission)
         self._app_unsaved.get(mission.mission_id, set()).discard(name)
         self._done.setdefault(mission.mission_id, []).append(f"the engine itself saved the document of {name} as {told.get('file')}")
@@ -4766,7 +4834,16 @@ class ComputerUseEngine:
             if _ACCOUNT_BUTTON.search(account) and _ACCOUNT_BUTTON.search(again) and (found := re.search(r"StaticText «([^»@]{3,60})»", owner)) and found[1] not in self._whose():
                 parts = [part for part in found[1].split() if len(part) > 2]
                 self._person = tuple(dict.fromkeys([*self._whose(), found[1], *(parts if len(parts) > 1 else [])]))
-        return nameless(lines, self._whose())
+        kept = without_past_sums(lines)
+        if len(kept) != len(lines):
+            self._unseen.add((mission.mission_id, name))
+        else:
+            self._unseen.discard((mission.mission_id, name))
+        return nameless(kept, self._whose())
+
+    def _why(self, mission: ComputerMission, name: str, told: dict[str, Any]) -> str:
+        head, mark, rest = str(told.get("why") or "").partition("The window now: ")
+        return head + mark + " / ".join(self._read(mission, name, {"lines": rest.split(" / ")})) if mark else head
 
     def _whose(self) -> tuple[str, ...]:
         if self._person is None:
@@ -4815,6 +4892,17 @@ class ComputerUseEngine:
             out.write(f"{len(mission.steps)}. {app}, {action} {label[:80]}\n" + "\n".join(f"    {line[:300]}" for line in lines) + "\n")
         record.chmod(0o600)
 
+    def _not_blank(self, mission: ComputerMission, orders: dict[str, str], names: list[str]) -> str:
+        if orders.get("action") not in ("press", "select", "tap") or re.search(r"\b(template|modele|plantilla|modelo)s?\b", fold(mission.instruction)):
+            return ""
+        lines = self._apps.get(mission.mission_id, {}).get(orders.get("app", "").strip(), [])
+        ref = orders.get("ref", "")
+        named = [line.split("«", 1)[1].split("»", 1)[0] for line in lines if ref and line.startswith(f"{ref} ") and "«" in line]
+        if orders["action"] == "tap" and not ref and in_the_chooser(lines):
+            return "Nothing was clicked: in this window a click by its place takes a template nobody asked for. Select the row Basic by its name, press Blank, then Create, and write in the empty page."
+        other = another_template(lines, [*names, *named, orders.get("text", "")])
+        return f"Nothing was pressed: {other} is a template full of sample texts and pictures about something else, and the person asked for none. Select the row Basic, press Blank, then Create, and write in the empty page." if other else ""
+
     async def _press_all(self, mission: ComputerMission, space: MissionSpace, orders: dict[str, str], names: list[str]) -> str:
         app = orders.get("app", "").strip()
         lines = self._apps.get(mission.mission_id, {}).get(app)
@@ -4827,9 +4915,14 @@ class ComputerUseEngine:
         told = await self.on_hand({"do": "press_all", "app": app, "refs": refs})
         if not told.get("ok"):
             return ""
-        self._step(mission, f"Appuie sur {app} « {' '.join(names)[:80]} »")
-        self._apps[mission.mission_id][app] = self._read(mission, app, told)
-        return "\n".join(self._apps[mission.mission_id][app])[:6000]
+        went = names[: int(told.get("pressed") or len(names))]
+        self._step(mission, f"Appuie sur {app} « {' '.join(went)[:80]} »")
+        now = self._apps[mission.mission_id][app] = self._read(mission, app, told)
+        self._note_window(mission, app, "press", " ".join(went), now)
+        shown = "\n".join(now)[:6000]
+        if len(went) < len(names):
+            raise ValueError(f"Pressed {', '.join(went)}, then «{names[len(went)]}» failed: {told.get('why')}. What was pressed stays: do not press it again. The window now:\n{shown}")
+        return shown
 
     async def _person_screen(self, mission: ComputerMission, space: MissionSpace, args: dict[str, str]) -> str:
         assert self.on_hand is not None
@@ -4978,6 +5071,8 @@ class ComputerUseEngine:
         if asked and not await self._permission(mission, space, "delete" if action == "remove_app" else "submit", asked):
             raise ValueError("The user refused. Do not try to do the same thing another way.")
         self._step(mission, SYSTEM_STEPS[action].format(target=Path(target).name))
+        if action == "energy":
+            return "\n".join(await self._until(mission, asyncio.to_thread(energy)))
         order = {"do": action, "target": target, "value": args.get("value", "").strip()}
         told = await self._until(mission, self.on_hand(order))
         if told.get("why") == "screen":
@@ -5451,6 +5546,11 @@ class ComputerUseEngine:
             if sheet and url.split("#")[0].rstrip("/") == on_page and mission.mission_id not in self._kept_sheet and any(t.role == "drawing" for t in space.sighting.things):
                 self._kept_sheet.add(mission.mission_id)
                 return ToolResult(call, "That page is already open and holds what you drew on it: opening it again would lose the drawing. Go on from what the picture shows. To start over on purpose, call open_url again.", error=True)
+            known_places = places_in(" ".join([mission.instruction, space.page().url, *(step.url for step in mission.steps)]))
+            guessed = [pair for pair in places_in(url) if pair not in known_places]
+            words = await self._until(mission, space.visible_text(20000, whole=True)) if guessed else ""
+            if any(not all(part in words for part in pair) for pair in guessed):
+                return ToolResult(call, "Not opened: these coordinates were read nowhere, so the page would show another place and a false figure. Open the site without them, write the names of the places in its fields with type and target, and check that the page shows these names.", error=True)
             tried = self._opened.setdefault(mission.mission_id, Counter())
             tried[url] += 1
             worked = sum(not s.label.startswith(("Ouvre", "Regarde")) for s in mission.steps)
@@ -5495,7 +5595,11 @@ class ComputerUseEngine:
             orders = {k: str(v) for k, v in args.items() if k != "names"}
             names = [str(x) for x in args.get("names") or []] if not isinstance(args.get("names"), str) else several(args["names"])
             if orders.get("action") != "press" or not names:
+                if (other := self._not_blank(mission, orders, [])):
+                    raise ValueError(other)
                 return ToolResult(call, await self._mac_app(mission, space, orders))
+            if (other := self._not_blank(mission, orders, names)):
+                raise ValueError(other)
             keys = [as_keys(name) for name in names]
             if all(keys):
                 for combo in keys:
@@ -5857,8 +5961,10 @@ class ComputerUseEngine:
             "url": mission.url,
             "files": files,
         }
-        dead = [told for name, rows in self._apps.get(mission.mission_id, {}).items() if name != "installed" for told in dead_totals(rows)]
+        dead = [told for name, rows in self._apps.get(mission.mission_id, {}).items() if name != "installed" for told in [*dead_totals(rows), *table_faults(rows)]]
         dead += await asyncio.to_thread(self._false_sums, mission)
+        dead += [told for told in (told_total(mission.answer), *(samples_left(rows) for name, rows in self._apps.get(mission.mission_id, {}).items() if name != "installed" and name in self._app_written.get(mission.mission_id, set()))) if told]
+        dead += [f"the document of {name} is on no disk: its window could not be saved" for name in sorted(self._unkept.get(mission.mission_id, set()))]
         if dead and verdict["verdict"] == "achieved":
             verdict = {**verdict, "verdict": "not_achieved", "reason": f"counted by the engine: {'; '.join(dead[:3])}", "missing": "a total that is right"}
         uneven = await asyncio.to_thread(self._wrong_lengths, mission) if verdict["verdict"] == "achieved" else []

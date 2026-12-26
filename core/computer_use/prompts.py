@@ -47,10 +47,12 @@ WITH_APPS = """
 Applications of the Mac
 - Use mac_app: open the application, read what its windows hold, act by ref, and look at what each action answers. You have never seen it before? Read its windows and its menus, and work it out. For documents and files, run_code and the file tools are faster and surer. But when the person names an application, or wants to see the work in it, do the work inside that application, as they would, and leave it open there. The engine saves the document by itself as soon as you write in it, under the title of the task: do not open the save window, unless another name, folder or format is asked.
 - In the applications that hold the person's own life, such as Messages, Contacts, Notes, Mail or Calendar, you see the buttons, the words of the task and what you wrote yourself; everything else stays on the Mac and shows as (private). Work with that: use the search field to reach the right person or note, and do not try to read the rest.
+- A window may still hold earlier work: a calculation, a search, a selection. Read it, and clear it or start a new one before you type, and read the result in the window before you tell it.
+- Take the blank document to start from. A template brings sample texts and pictures about something else, and each one left in place spoils the work: use one only when the person asks for it.
 - To play something, search its title, choose among the results the one whose title and artist fit best, even when the words you were given are a little wrong, and start it from its own line. To reach a passage, use the words of the song when the application shows them, a line that comes back is the refrain, or its progress bar; then stop it when asked.
 - You hear nothing. Never describe or judge a sound as if you had heard it: say that you did not hear it, and speak only of what you read, such as the words of the song.
 - You are the hands: whatever an application asks on the way, a template, a name, where to save, replace or keep, you answer it yourself. Never leave a question of an application for the person.
-- Use mac_system, and no other way, for the Mac itself, without opening Activity Monitor or the settings: what runs and what it costs, closing an application, the wallpaper, a picture or a film of the screen, Bluetooth, the volume, installing, moving or removing an application."""
+- Use mac_system, and no other way, for the Mac itself, without opening Activity Monitor or the settings: what runs and what it costs, the energy and the battery, closing an application, the wallpaper, a picture or a film of the screen, Bluetooth, the volume, installing, moving or removing an application."""
 
 WITH_A_POINTER = {
     "says": (
@@ -340,7 +342,8 @@ TOOLS: list[dict[str, Any]] = [
         "name": "mac_system",
         "description": (
             "Act on the Mac itself, only for what the person asked. "
-            "state: running applications with their memory and processor use, free memory and disk, battery, volume, wallpaper. stop_app: target, closes an application politely. "
+            "state: running applications with their memory and processor use, free memory and disk, battery, Bluetooth on or off, volume, wallpaper. "
+            "energy: what the Mac consumes: battery level hour by hour, what was used since it was unplugged, the watts drawn now and the applications that cost the most. stop_app: target, closes an application politely. "
             "wallpaper: target, a picture file. screenshot: target, a new .png file. record: target, a new .mp4 file, value, seconds from 1 to 120. "
             "bluetooth: value list, on, off, connect or disconnect, target the name of the device. volume: value 0 to 100. "
             "install: target, a .dmg, .zip or .app already on the Mac. move_app: target the application, value the folder. remove_app: target, puts it in the Trash. "
@@ -349,7 +352,7 @@ TOOLS: list[dict[str, Any]] = [
         "parameters": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": ["state", "stop_app", "wallpaper", "screenshot", "record", "bluetooth", "volume", "install", "move_app", "remove_app", "pane"]},
+                "action": {"type": "string", "enum": ["state", "energy", "stop_app", "wallpaper", "screenshot", "record", "bluetooth", "volume", "install", "move_app", "remove_app", "pane"]},
                 "target": {"type": "string"},
                 "value": {"type": "string"},
             },
