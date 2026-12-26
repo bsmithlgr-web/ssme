@@ -44,14 +44,17 @@ def repository() -> str:
 def latest(fetch: Callable[..., Any] = httpx.get) -> Release:
     named = repository()
     try:
-        answer = fetch(f"https://api.github.com/repos/{named}/releases/latest", headers={"accept": "application/vnd.github+json", "user-agent": "ssme"}, timeout=15.0, follow_redirects=True)
+        answer = fetch(f"https://api.github.com/repos/{named}/releases?per_page=30", headers={"accept": "application/vnd.github+json", "user-agent": "ssme"}, timeout=15.0, follow_redirects=True)
     except httpx.HTTPError as exc:
         raise UpdateTrouble(f"GitHub does not answer: {type(exc).__name__}") from exc
     if answer.status_code == 404:
         raise UpdateTrouble(f"No release is published at {named} yet.")
     if answer.status_code != 200:
         raise UpdateTrouble(f"GitHub answered {answer.status_code}; try again later.")
-    told = answer.json()
+    out = [row for row in answer.json() if isinstance(row, dict) and not row.get("draft")]
+    if not out:
+        raise UpdateTrouble(f"No release is published at {named} yet.")
+    told = max(out, key=lambda row: order_of(str(row.get("tag_name") or "0")))
     return Release(str(told.get("tag_name") or "0"), str(told.get("body") or "").strip()[:1500], f"https://github.com/{named}/releases")
 
 
