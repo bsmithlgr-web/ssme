@@ -85,7 +85,8 @@ Each result was opened and checked by a separate program or by hand, not taken f
 ## Known limits
 
 - The invisible screen uses macOS functions that Apple does not document. A system update can break it, and the App Store would refuse it.
-- A window can still show for a few hundredths of a second on your screen now and then, and for about 0.15 s the first time a folder opens in the mirror.
+- A window can still show on your screen for a moment: a few hundredths of a second now and then, about 0.15 s the first time a folder opens in the mirror, and up to 0.2 s when an application such as Numbers creates a document.
+- On a messaging site, with an NVIDIA trial key, SSME can write to somebody but not read your conversations. This was tried on a test page; sending on the real WhatsApp Web is not confirmed yet.
 - Without the Screen Recording right, SSME has no eyes in applications: it reads names of controls and cannot place a click on a picture.
 - A memory game of eight pairs is won about once in five tries. Slides made to a precise order still fail more often than they succeed.
 - Windows and Linux have never been tried on a real computer. Phones are not supported.

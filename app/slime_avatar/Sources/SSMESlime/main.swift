@@ -1015,6 +1015,16 @@ if CommandLine.arguments.contains("--try-fence") {
     app.run()
 }
 
+if let index = CommandLine.arguments.firstIndex(where: { ["--film-mirror", "--film-window"].contains($0) }) {
+    let words = Array(CommandLine.arguments[index...]), app = NSApplication.shared
+    app.setActivationPolicy(.prohibited)
+    Task { @MainActor in
+        guard words.count > (words[0] == "--film-window" ? 3 : 2), let seconds = Double(words.last ?? "") else { exit(2) }
+        exit(words[0] == "--film-mirror" ? await Filmer.mirror(to: words[1], seconds: seconds) : await Filmer.window(of: words[1], to: words[2], seconds: seconds))
+    }
+    app.run()
+}
+
 if CommandLine.arguments.contains("--keep-mirror") {
     let app = NSApplication.shared
     app.setActivationPolicy(.prohibited)

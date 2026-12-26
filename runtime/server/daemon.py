@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from agents.models.local_model import LocalModel
 from agents.models.registry import _find_key, available_models
+from core.computer_use.page_veil import is_messenger
 from core.computer_use.engine import ALLOW_ME, ComputerUseEngine
 from core.computer_use.mission import ComputerMission, MissionState
 from core.computer_use.policy import host_of
@@ -72,6 +73,10 @@ _STATE_WORDS = {
     MissionState.PAUSED: "En pause",
     MissionState.CANCELLED: "Arrêté",
 }
+ONLY_WRITES = (
+    "Sur {app}, je peux écrire à quelqu'un, mais pas lire tes messages avec la clé d'essai NVIDIA : ils passeraient chez eux. "
+    "Dis-moi à qui écrire et quoi, ou installe la clé d'un autre fournisseur."
+)
 PRIVATE = (
     "Je n'ouvre pas {app} avec la clé d'essai NVIDIA : tes messages passeraient chez eux, et leurs conditions l'interdisent. "
     "Il me faut une clé d'un autre fournisseur."
@@ -423,7 +428,8 @@ class Hub:
         elif kind == "state:FAILED":
             words = mission.answer or "Je n'ai pas réussi. Tu veux que je réessaie ?"
             if mission.reason.startswith("model_private"):
-                words = PRIVATE.format(app=app_of(mission.url or (mission.brief.start_url if mission.brief else ""))[0])
+                place = mission.url or (mission.brief.start_url if mission.brief else "")
+                words = (ONLY_WRITES if is_messenger(place) else PRIVATE).format(app=app_of(place)[0])
             self._notify(mission, "error", mission.title, words, "FAILED")
         elif kind == "state:PAUSED":
             text = next((v for k, v in _PAUSE_REASONS.items() if mission.reason.startswith(k + ":")), "")

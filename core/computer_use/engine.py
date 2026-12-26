@@ -59,6 +59,7 @@ from core.computer_use.habits import Habits
 from core.computer_use.lesson import MATHS, STOPS, Lesson, board, fault, heard_number, once
 from core.computer_use.roads import Roads
 from core.computer_use.veil import HAS_KEYBOARD, SHELVES, UNSEEN, Veil
+from core.computer_use.page_veil import FIELD_ROLES, ROW_ROLES, PageVeil, bare, is_messenger, only_writes
 from core.computer_use import lengths, passages
 from core.computer_use.sums import dead_totals, false_sums, sober
 from core.computer_use.tongues import told as in_tongue
@@ -242,13 +243,31 @@ TEST_JS = """async code => {
   const got = await run();
   return got === undefined ? 'nothing; end the code with return' : typeof got === 'string' ? got : JSON.stringify(got);
 }"""
-WHO_JS = """() => {
+WHO_JS = """(messenger) => {
   const seen = e => { const b = e.getBoundingClientRect(); return b.width > 2 && b.height > 2 && b.bottom > 0 && b.top < innerHeight };
   const said = [...document.querySelectorAll('h1,h2,h3,h4,[role=heading],[aria-selected=true],[aria-current=true],[aria-current=page]')].filter(seen).map(e => e.innerText.replace(/\\s+/g, ' ').trim()).filter(t => t && t.length < 60);
   const fields = [...document.querySelectorAll('textarea,input:not([type=hidden]),[contenteditable=true],[role=textbox]')].filter(seen).map(e => (e.getAttribute('aria-label') || e.getAttribute('placeholder') || '').trim()).filter(t => t && t.length < 60);
   const to = [...document.querySelectorAll('input,textarea,[role=combobox]')].filter(seen).filter(e => /^(to|cc|a|à|para|recipient|destinataire)\\b/i.test((e.name || e.getAttribute('aria-label') || (e.labels && e.labels[0] && e.labels[0].innerText) || '').trim()) || /@/.test(e.value || '')).map(e => (e.value || e.innerText || '').trim()).filter(t => t && t.length < 90);
-  return { said: [...new Set(said)].slice(0, 8), fields: [...new Set([...to, ...fields])].slice(0, 10) };
+  let pane = '';
+  const box = messenger ? [...document.querySelectorAll('textarea,[contenteditable=true]')].filter(seen).pop() : null;
+  for (let n = box; n && n !== document.body && !pane; n = n.parentElement) {
+    const top = n.querySelector('header');
+    if (top) pane = ((top.querySelector('[title]') || {}).title || top.innerText || '').split('\\n').map(t => t.trim()).filter(Boolean)[0] || '';
+  }
+  return { said: pane ? [pane.slice(0, 80)] : [...new Set(said)].slice(0, 8), fields: [...new Set([...to, ...fields])].slice(0, 10) };
 }"""
+THERE_JS = """(text) => {
+  const plain = s => (s || '').toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+  const wanted = plain(text);
+  if (!wanted) return 0;
+  const same = e => plain(e.textContent) === wanted;
+  return [...document.querySelectorAll('span,div,p,li')].filter(e => !e.closest('[contenteditable=true],textarea,input') && same(e) && ![...e.children].some(same)).length;
+}"""
+VEILED_STEPS = 36
+SIGN_IN_SECONDS = 900.0
+_RENEWS = re.compile(r"\b(reload|refresh|recharge[rz]|actualise[rz]|recargar|recarregar)\b")
+_SEARCHES = re.compile(r"\b(search|recherch\w*|busca\w*|buscar|pesquis\w*)\b")
+_NOT_LINKED = re.compile(r"\b(qr|scan\w*|scann\w*|numeris\w*|escane\w*|log ?in|sign ?in|se connecter|connecte[zr]|connexion|link (a|your|with)|lier (un|votre|ton)|inicia\w* sesion|entrar)\b")
 BY_HAND = (
     "[engine] So many gestures by hand are slow and blind. The tool reflex plays alone, ten times a second: call reflex with goal, what the page must show at the end."
 )
@@ -880,6 +899,13 @@ def missing_sources(words: str, present: set[str]) -> list[str]:
         if name.lower() not in present and not made:
             absent.append(name)
     return list(dict.fromkeys(absent))
+
+
+_MONEY = re.compile(r"[€$£¥]|\b(euros?|dollars?|pounds?|livres|yens?|francs?|fcfa|cfa|pesos?|reais|real)\b")
+
+
+def money_in(text: str) -> set[str]:
+    return {found[0].rstrip("s") for found in _MONEY.finditer(text.lower())}
 
 
 def only_looks(seen: str, exact: str) -> str:
@@ -2567,15 +2593,16 @@ class ComputerUseEngine:
             self._on_show.setdefault(mission.mission_id, set()).add(app)
         elif self.on_open is not None:
             self.on_open(place)
-        mission.answer = f"« {place.name} » est sur ton écran."
+        mission.answer = in_tongue(f"« {place.name} » est sur ton écran.", tongue(mission.instruction) or "fr")
         if _EXPLAINS.search(said):
             held = "\n".join(work["held"])
-            told_work = f"<person_said>{mission.instruction}</person_said>\n<work name={json.dumps(place.name, ensure_ascii=False)} made_for={json.dumps(work['said'], ensure_ascii=False)}>\n{held[:5000]}\n</work>"
+            heard = tongue(mission.instruction) or "fr"
+            told_work = f"<language>{ {'en': 'English', 'fr': 'French', 'es': 'Spanish', 'pt': 'Portuguese'}.get(heard, 'French') }</language>\n<person_said>{mission.instruction}</person_said>\n<work name={json.dumps(place.name, ensure_ascii=False)} made_for={json.dumps(work['said'], ensure_ascii=False)}>\n{held[:5000]}\n</work>"
             for _ in range(2):
                 spoken, usage = await self._until(mission, self.model().structured(prompts.EXPLAIN_WORK, told_work, [], "explain", prompts.EXPLAIN_SCHEMA))
                 mission.usage.add(usage)
                 words = plain_sentences(str(spoken.get("say") or ""))
-                if words and not unfounded(words, f"{told_work}"):
+                if words and not unfounded(words, f"{told_work}") and tongue(words) in (heard, None) and not (money_in(words) - money_in(f"{mission.instruction} {work['said']} {held}")):
                     mission.answer = words
                     break
         self._said("you", mission.answer)
@@ -2889,6 +2916,9 @@ class ComputerUseEngine:
             space = await self._open_space(mission)
             frame = await self._see(mission, space)
             self._emit("observed", mission, "observed", {"url": mission.url, "frame": frame.digest})
+            if self.model().public_only and is_messenger(mission.url) and only_writes(mission.instruction):
+                await self._behind_a_veil(mission, space)
+                return
             self._guard_privacy(mission)
             self._move(mission, MissionState.PLANNING)
             talk = self._new_talk(mission)
@@ -2898,6 +2928,198 @@ class ComputerUseEngine:
         self._move(mission, MissionState.READY)
         self._move(mission, MissionState.RUNNING)
         await self._go(mission, space, talk, turn)
+
+    async def _behind_a_veil(self, mission: ComputerMission, space: MissionSpace) -> None:
+        for state in (MissionState.PLANNING, MissionState.READY, MissionState.RUNNING):
+            self._move(mission, state)
+        home, veil = host_of(mission.url), PageVeil(mission.instruction)
+        if not await self._messenger_open(mission, space):
+            mission.answer = "La messagerie n'est pas encore reliée à SSME, donc je n'ai rien écrit. Redemande-le-moi quand tu veux la relier."
+            mission.reason = "the messenger is not signed in"
+            self._move(mission, MissionState.FAILED, "failed", {"reason": mission.reason})
+            return
+        done: list[str] = []
+        prepared_only = self.prepare_only or bool(mission.brief and "send" in mission.brief.forbidden)
+        sent = pushed = 0
+        for _ in range(VEILED_STEPS):
+            await self._control_point(mission)
+            for word in mission.guidance:
+                veil.hears(word)
+                done.append(f"the person says: {word}")
+            mission.guidance.clear()
+            mission.guided.clear()
+            await self._see(mission, space)
+            if host_of(mission.url) != home:
+                break
+            step = await self._veiled_step(mission, space, veil, done, prepared_only)
+            action, ref, text = str(step["action"]), str(step["ref"]).strip(), str(step["text"]).strip()
+            if action == "finish":
+                if step["status"] != "done":
+                    mission.answer = mission.reason = plain_sentences(text) or "blocked"
+                    self._move(mission, MissionState.FAILED, "failed", {"reason": mission.reason})
+                    return
+                ready = prepared_only and veil.message and bare(veil.message) in bare(await space.drafts())
+                if sent or ready:
+                    await self._veiled_end(mission, space, veil, bool(sent))
+                    return
+                pushed += 1
+                if pushed > 2:
+                    break
+                done.append("finish refused by the engine: nothing was sent yet and no message is ready")
+                continue
+            if action == "ask":
+                done.append(f"you asked « {text} » and the person answered: {(answer := await self._question(mission, text))}")
+                veil.hears(answer)
+                continue
+            if action == "wait":
+                if done[-6:] == ["waited"] * 6:
+                    break
+                await self._until(mission, asyncio.sleep(1.5))
+                done.append("waited")
+                continue
+            told, went = await self._veiled_act(mission, space, veil, action, ref, text)
+            sent += went
+            done.append(f"{action} {ref or text}: {told}")
+        mission.reason = mission.reason or "the message was not written before the limit of steps"
+        mission.answer = "Je n'ai pas réussi à écrire ce message : rien n'est parti. Tu veux que je réessaie ?" if not sent else "Le message est parti, mais je n'ai pas pu finir le reste."
+        self._move(mission, MissionState.UNCERTAIN if sent else MissionState.FAILED, "uncertain" if sent else "failed", {"reason": mission.reason})
+
+    async def _veiled_step(self, mission: ComputerMission, space: MissionSpace, veil: PageVeil, done: list[str], prepared_only: bool) -> dict[str, Any]:
+        lines = veil.over(space.sighting.things)
+        self._emit("observed", mission, "observed", {"url": host_of(mission.url), "shown": lines[:40]})
+        told = (
+            f"<request>{mission.instruction}</request>\n"
+            + ("<limit>The person wants the message prepared and not sent.</limit>\n" if prepared_only else "")
+            + "<done_so_far>\n" + ("\n".join(done[-14:]) or "nothing yet") + "\n</done_so_far>\n<controls_now>\n" + "\n".join(lines) + "\n</controls_now>"
+        )
+        started = time.monotonic()
+        self._doing(mission, "thinking")
+        try:
+            step, usage = await self._until(mission, self.model().structured(prompts.VEILED_SYSTEM, told, [], "veiled_step", prompts.VEILED_SCHEMA))
+        except ModelError as exc:
+            if exc.kind in _WAITING_FOR_USER:
+                raise MissionSuspended(f"model_{exc.kind}: {exc}") from exc
+            raise
+        mission.timings["model_ms"] += (time.monotonic() - started) * 1000.0
+        mission.usage.add(usage)
+        mission.turns += 1
+        self._emit("model_decided", mission, "decided", {"calls": [step["action"]], "note": "", "turn": mission.turns})
+        return step
+
+    async def _veiled_act(self, mission: ComputerMission, space: MissionSpace, veil: PageVeil, action: str, ref: str, text: str) -> tuple[str, int]:
+        if action == "key":
+            key = to_playwright_key(text)
+            if key not in ("Enter", "Escape", "Tab", "ArrowDown", "ArrowUp"):
+                return "this key is not used here", 0
+            focus = await space.focused()
+            if key == "Enter" and focus and focus.get("editable") and not focus.get("search") and not _SEARCHES.search(fold(str(focus.get("name", "")))):
+                return await self._veiled_send(mission, space, veil, lambda: space.press("Enter"))
+            self._step(mission, f"Appuie sur {key}")
+            await space.press(key)
+            return "done", 0
+        thing = next((t for t in space.sighting.things if t.ref == ref), None)
+        if thing is None or not veil.shows(thing):
+            return "there is no such ref in the list", 0
+        aim = await space.locate_ref(ref)
+        if not aim.usable:
+            return "it moved or is gone, read the new list", 0
+        element = await space.element_at(aim.x, aim.y)
+        name = veil.name(thing.title) or "un champ"
+        if action == "press":
+            gate = check_press(element) if thing.role not in (*ROW_ROLES, *FIELD_ROLES) else None
+            if isinstance(gate, Gate) and gate.category == "send":
+                return await self._veiled_send(mission, space, veil, lambda: space.click(aim.x, aim.y))
+            if gate is not None:
+                return "refused by the engine: only writing and sending a message is possible here", 0
+            self._step(mission, f"Clique sur « {name[:70]} »")
+            await space.click(aim.x, aim.y)
+            return "done", 0
+        if thing.role not in FIELD_ROLES or not text:
+            return "this is not a field, or the text is empty", 0
+        if element is not None and element.get("password"):
+            return "refused by the engine: passwords belong to the person", 0
+        held = veil.value(thing.state)
+        if held == " = (private)":
+            return "refused by the engine: this field already holds something the person wrote, and it is left as it is", 0
+        await space.click(aim.x, aim.y)
+        if held not in ("", " = empty"):
+            await space.ready_to_replace()
+        said = " ".join(text.split())
+        veil.wrote(said, message=not _SEARCHES.search(fold(thing.title)))
+        self._step(mission, f"Écrit « {said[:80]} »")
+        await space.type_text(said)
+        return "written", 0
+
+    async def _veiled_send(self, mission: ComputerMission, space: MissionSpace, veil: PageVeil, go: Callable[[], Awaitable[None]]) -> tuple[str, int]:
+        message = veil.message
+        if not message or bare(message) not in bare(await space.drafts()):
+            return "refused by the engine: the message field does not hold a message that you wrote", 0
+        kind, problem = await self._cleared(mission, space, Gate("send", "Envoyer", "composer"))
+        if problem:
+            known = next((words for words in ("The user refused", "The user asked not", "The user wants a preparation", "The content changed") if problem.startswith(words)), "")
+            return known or "refused by the engine: the open conversation is not the one of the person asked for, or nobody of that name is there. Nothing was sent. Open the right conversation first", 0
+        before = int(await self._until(mission, space.page().evaluate(THERE_JS, message)))
+        self._step(mission, "Envoie le message", kind)
+        await go()
+        for _ in range(24):
+            await self._until(mission, asyncio.sleep(0.25))
+            left = bare(message) in bare(await space.drafts())
+            if not left and int(await space.page().evaluate(THERE_JS, message)) > before:
+                veil.proved = True
+                return "sent, and the engine read it back in the conversation", 1
+        if left:
+            return "the message is still in the field: it was not sent", 0
+        return "the field is empty, but the engine did not find the message in the conversation: never send it again", 1
+
+    async def _veiled_end(self, mission: ComputerMission, space: MissionSpace, veil: PageVeil, sent: bool) -> None:
+        self._move(mission, MissionState.VERIFYING)
+        frame = await self._until(mission, space.look(fresh=True))
+        mission.evidence = {"view": self._save(mission, "final.jpg", frame.jpeg), "frame_sha256": frame.digest, "url": mission.url, "files": []}
+        whom = " et ".join(name.title() if name.islower() else name for name in self._asked_people(mission))
+        if sent and not veil.proved:
+            mission.answer = "Le message a quitté le champ, mais je ne l'ai pas retrouvé dans la conversation. Vérifie-le avant de le renvoyer."
+            mission.reason = "the message was not read back"
+            self._move(mission, MissionState.UNCERTAIN, "uncertain", {"reason": mission.reason})
+            return
+        mission.answer = (f"C'est envoyé à {whom}." if whom else "C'est envoyé.") if sent else "Le message est écrit, et je ne l'ai pas envoyé."
+        mission.reason = "read back in the page by the engine, on this Mac"
+        mission.verdict = {"verdict": "achieved", "reason": mission.reason, "proof": [], "missing": ""}
+        self._said("you", mission.answer)
+        self._move(mission, MissionState.SUCCEEDED, "confirmed", {"verdict": mission.verdict, "evidence": mission.evidence})
+
+    async def _messenger_open(self, mission: ComputerMission, space: MissionSpace) -> bool:
+        started, asked = time.monotonic(), 0.0
+        try:
+            while time.monotonic() - (asked or started) < (SIGN_IN_SECONDS if asked else 45.0):
+                if any(t.role in FIELD_ROLES for t in space.sighting.things):
+                    return True
+                page = fold(await self._until(mission, space.visible_text(4000)))
+                if not asked and time.monotonic() - started > 5.0 and _NOT_LINKED.search(page):
+                    asked = time.monotonic()
+                    mission.question = "Cette messagerie n'est pas encore reliée à SSME. Ouvre la vue du miroir et connecte-toi : pour WhatsApp, scanne le code avec ton téléphone, dans Appareils connectés."
+                    self._said("you", mission.question)
+                    self._move(mission, MissionState.WAITING_USER)
+                    self._emit("question", mission, "requested", {"question": mission.question})
+                old = next((t for t in space.sighting.things if t.role == "button" and _RENEWS.search(fold(t.title))), None) if asked else None
+                if old is not None and (aim := await space.locate_ref(old.ref)).usable:
+                    await space.click(aim.x, aim.y)
+                await self._until(mission, asyncio.sleep(1.0))
+                await self._until(mission, space.look(fresh=True))
+                await self._until(mission, space.sight())
+            return False
+        finally:
+            if asked:
+                mission.question = ""
+                self._waited(mission, asked)
+                if mission.state is MissionState.WAITING_USER:
+                    self._move(mission, MissionState.RUNNING)
+
+    def _asked_people(self, mission: ComputerMission) -> list[str]:
+        asked = [name for name in _RECIPIENT.findall(mission.instruction) if fold(name) not in _NOT_PEOPLE]
+        if asked or mission.brief is None or not is_messenger(mission.url):
+            return asked
+        name = mission.brief.resource.rsplit(":", 1)[-1].replace("_", " ").strip()
+        return [name] if name and set(bare(name).split()) <= set(bare(mission.instruction).split()) and fold(name) not in _NOT_PEOPLE else []
 
     @staticmethod
     def _speaks_of(mission: ComputerMission, name: str, identity: str) -> bool:
@@ -4928,9 +5150,9 @@ class ComputerUseEngine:
         return market_order(label, host_of(url), f"{title} {await space.visible_text(20000)}")
 
     async def _to_whom(self, mission: ComputerMission, space: MissionSpace) -> tuple[str, str]:
-        there = await self._until(mission, space.page().evaluate(WHO_JS))
+        there = await self._until(mission, space.page().evaluate(WHO_JS, is_messenger(mission.url)))
         shown, fields = [x for x in there["said"] if x], [x for x in there["fields"] if x]
-        asked = [name for name in _RECIPIENT.findall(mission.instruction) if fold(name) not in _NOT_PEOPLE]
+        asked = self._asked_people(mission)
         if not asked:
             return (shown[0] if shown else ""), ""
         everything = fold(await self._until(mission, space.visible_text(60000, whole=True)))
@@ -5421,7 +5643,10 @@ class ComputerUseEngine:
     async def _ask(self, mission: ComputerMission, call: ToolCall) -> ToolResult:
         if not _THEIR_PART.search(fold(str(call.args["question"]))):
             return ToolResult(call, HANDS_DECIDE)
-        mission.question = str(call.args["question"])[:600]
+        return ToolResult(call, f"<user_says>{await self._question(mission, str(call.args['question']))}</user_says>")
+
+    async def _question(self, mission: ComputerMission, words: str) -> str:
+        mission.question = words[:600]
         self._said("you", mission.question)
         self._move(mission, MissionState.WAITING_USER)
         self._emit("question", mission, "requested", {"question": mission.question})
@@ -5436,7 +5661,7 @@ class ComputerUseEngine:
         mission.guided.clear()
         await self._control_point(mission)
         self._move(mission, MissionState.RUNNING)
-        return ToolResult(call, f"<user_says>{reply}</user_says>")
+        return reply
 
     def _false_on_its_face(self, mission: ComputerMission) -> tuple[str, str]:
         absent = self._missing.get(mission.mission_id, [])

@@ -85,7 +85,8 @@ Chaque résultat a été ouvert et contrôlé par un autre programme ou à la ma
 ## Limites connues
 
 - L'écran invisible utilise des fonctions de macOS qu'Apple ne documente pas. Une mise à jour du système peut le casser, et l'App Store le refuserait.
-- Une fenêtre peut encore apparaître quelques centièmes de seconde sur ton écran de temps en temps, et environ 0,15 s la première fois qu'un dossier s'ouvre dans le miroir.
+- Une fenêtre peut encore apparaître un instant sur ton écran : quelques centièmes de seconde de temps en temps, environ 0,15 s la première fois qu'un dossier s'ouvre dans le miroir, et jusqu'à 0,2 s quand une application comme Numbers crée un document.
+- Sur un site de messagerie, avec une clé d'essai NVIDIA, SSME peut écrire à quelqu'un mais pas lire tes conversations. C'est essayé sur une page de test ; l'envoi sur le vrai WhatsApp Web n'est pas encore confirmé.
 - Sans l'accord d'enregistrement de l'écran, SSME n'a pas d'yeux dans les applications : il lit le nom des boutons et ne peut pas viser une image.
 - Un jeu de mémoire de huit paires est gagné environ une fois sur cinq. Les diapositives à faire selon une consigne précise échouent encore plus souvent qu'elles ne réussissent.
 - Windows et Linux n'ont jamais été essayés sur un vrai ordinateur. Les téléphones ne sont pas pris en charge.

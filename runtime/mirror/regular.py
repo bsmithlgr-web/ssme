@@ -13,6 +13,7 @@ from playwright.async_api import Browser, BrowserContext, CDPSession, Error as P
 from runtime.mirror.browser import QUIET_ARGS, VIEW_HEIGHT, VIEW_WIDTH, MirrorBrowser, SpaceError, urlparse
 
 REGULAR_HOSTS = re.compile(r"(^|\.)whatsapp\.com$")
+ANCHOR = Path(__file__).with_name("anchor")
 
 
 class RegularBrowser(MirrorBrowser):
@@ -34,6 +35,7 @@ class RegularBrowser(MirrorBrowser):
                 "--remote-debugging-port=0",
                 "--enable-automation",
                 "--no-startup-window",
+                f"--load-extension={ANCHOR}",
                 "--block-new-web-contents",
                 "--deny-permission-prompts",
                 "--use-mock-keychain",
@@ -61,7 +63,18 @@ class RegularBrowser(MirrorBrowser):
         self._browser = await self._playwright.chromium.connect_over_cdp(f"ws://127.0.0.1:{port}{path}")
         self._browser.on("disconnected", lambda _: self._lost())
         self._control = await self._browser.new_browser_cdp_session()
+        await self._hold(self._control)
         return self._browser.contexts[0]
+
+    async def _hold(self, control: CDPSession) -> None:
+        for _ in range(100):
+            targets = (await control.send("Target.getTargets"))["targetInfos"]
+            anchor = next((t for t in targets if t["type"] == "service_worker" and t["url"].endswith("/anchor.js")), None)
+            if anchor is not None:
+                await control.send("Target.attachToTarget", {"targetId": anchor["targetId"], "flatten": True})
+                return
+            await asyncio.sleep(0.05)
+        raise SpaceError("the regular browser has nothing to hold its hidden pages")
 
     async def nap(self, rest: float) -> bool:
         if self._context is None or time.monotonic() - self._used < rest:

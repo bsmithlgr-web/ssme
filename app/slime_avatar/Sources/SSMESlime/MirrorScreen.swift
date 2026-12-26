@@ -247,6 +247,17 @@ final class MirrorScreen {
         }
     }
 
+    static func tapBehind(_ pid: pid_t, _ window: CGWindowID, at share: CGPoint, curtain: () async throws -> Void) async throws {
+        let (at, inside) = try spot(window, share)
+        try post(.leftMouseDown, pid, window, at, inside, 1, .left)
+        try await Task.sleep(nanoseconds: 40_000_000)
+        do { try await curtain() } catch {
+            try post(.leftMouseUp, pid, window, at, inside, 1, .left)
+            throw error
+        }
+        try post(.leftMouseUp, pid, window, at, inside, 1, .left)
+    }
+
     static func drag(_ pid: pid_t, _ window: CGWindowID, from start: CGPoint, to end: CGPoint) async throws {
         let (a, insideA) = try spot(window, start), (b, insideB) = try spot(window, end), steps = 18
         try post(.leftMouseDown, pid, window, a, insideA, 1, .left)

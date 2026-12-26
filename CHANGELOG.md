@@ -1,5 +1,14 @@
 # Changes
 
+## 0.9.2
+
+- WhatsApp Web opens every time. Until now it opened only the first time after the installation, then failed.
+- With a trial key, SSME can write to somebody on a messaging site without showing the page to the model: it receives the names of the buttons and fields and the words of your request. The person, your agreement and the message sent are checked on your Mac. Reading conversations stays closed.
+- When a messenger is not linked yet, SSME asks you to sign in, waits, and goes on by itself.
+- Pressing Enter in a field such as "Type to Marc" asks for your agreement, like any other message.
+- The explanation of a work follows the language of the request, and never invents a currency.
+- SSME can film its own mirror: `--film-mirror file seconds`.
+
 ## 0.9.1
 
 - "Show me" opens the work SSME made on the person's screen and explains it, instead of making it again.

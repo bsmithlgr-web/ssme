@@ -6,6 +6,25 @@ from functools import lru_cache
 LANGUAGES = ("en", "fr", "es", "pt")
 
 SAID: dict[str, tuple[str, str, str]] = {
+    "Envoie le message": ("Sends the message", "Envía el mensaje", "Envia a mensagem"),
+    "C'est envoyé.": ("It's sent.", "Enviado.", "Enviado."),
+    "C'est envoyé à {name}.": ("It's sent to {name}.", "Enviado a {name}.", "Enviado para {name}."),
+    "Le message est écrit, et je ne l'ai pas envoyé.": ("The message is written, and I did not send it.", "El mensaje está escrito y no lo envié.", "A mensagem está escrita e não a enviei."),
+    "Je n'ai pas réussi à écrire ce message : rien n'est parti. Tu veux que je réessaie ?": (
+        "I could not write this message: nothing was sent. Do you want me to try again?", "No pude escribir este mensaje: no se envió nada. ¿Quieres que lo intente otra vez?", "Não consegui escrever esta mensagem: nada foi enviado. Quer que eu tente de novo?",
+    ),
+    "Le message est parti, mais je n'ai pas pu finir le reste.": ("The message was sent, but I could not finish the rest.", "El mensaje se envió, pero no pude terminar el resto.", "A mensagem foi enviada, mas não consegui terminar o resto."),
+    "Le message a quitté le champ, mais je ne l'ai pas retrouvé dans la conversation. Vérifie-le avant de le renvoyer.": (
+        "The message left the field, but I did not find it in the conversation. Check it before sending it again.", "El mensaje salió del campo, pero no lo encontré en la conversación. Compruébalo antes de enviarlo otra vez.", "A mensagem saiu do campo, mas não a encontrei na conversa. Confira antes de enviar de novo.",
+    ),
+    "La messagerie n'est pas encore reliée à SSME, donc je n'ai rien écrit. Redemande-le-moi quand tu veux la relier.": (
+        "The messenger is not linked to SSME yet, so I wrote nothing. Ask me again when you want to link it.", "La mensajería aún no está vinculada a SSME, así que no escribí nada. Pídemelo otra vez cuando quieras vincularla.", "O mensageiro ainda não está ligado ao SSME, então não escrevi nada. Peça de novo quando quiser ligá-lo.",
+    ),
+    "Cette messagerie n'est pas encore reliée à SSME. Ouvre la vue du miroir et connecte-toi : pour WhatsApp, scanne le code avec ton téléphone, dans Appareils connectés.": (
+        "This messenger is not linked to SSME yet. Open the mirror view and sign in: for WhatsApp, scan the code with your phone, in Linked devices.",
+        "Esta mensajería aún no está vinculada a SSME. Abre la vista del espejo e inicia sesión: para WhatsApp, escanea el código con tu teléfono, en Dispositivos vinculados.",
+        "Este mensageiro ainda não está ligado ao SSME. Abra a vista do espelho e entre: para o WhatsApp, escaneie o código com o telefone, em Aparelhos conectados.",
+    ),
     "Je n'ai rien créé : ce que montre l'application y était déjà.": (
         "I made nothing: what the application shows was already there.", "No creé nada: lo que muestra la aplicación ya estaba ahí.", "Não criei nada: o que o aplicativo mostra já estava lá.",
     ),

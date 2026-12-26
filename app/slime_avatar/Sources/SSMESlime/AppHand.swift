@@ -180,7 +180,7 @@ final class AppHand {
                 lastPoint = at
                 let count = Int(text("count")) ?? 1, right = text("button") == "right", target = refs[name]?[text("ref")] ?? grids[name]?[text("ref")]
                 if !right, count == 1, mayMakeAWindow(name, ["do": "press", "ref": text("ref")]) {
-                    try await behindTheCurtain(name, after: { try await self.strike(name, window, at, target, patient: false) }) {}
+                    try await behindTheCurtain(name, after: { try await self.strikeBehind(name, window, at, target) }) {}
                 } else {
                     try await strike(name, window, at, target, count: count, right: right)
                 }
@@ -201,7 +201,7 @@ final class AppHand {
                 }
                 if window == (try? front(name)) { lastPoint = at }
                 if mayMakeAWindow(name, order) {
-                    try await behindTheCurtain(name, after: { try await self.strike(name, window, at, target, patient: false) }) {}
+                    try await behindTheCurtain(name, after: { try await self.strikeBehind(name, window, at, target) }) {}
                 } else {
                     try await strike(name, window, at, target)
                 }
@@ -702,6 +702,13 @@ final class AppHand {
         }
     }
 
+    private func heldDown(_ running: NSRunningApplication, _ milliseconds: Int) async throws {
+        for _ in 0..<max(milliseconds / 5, 1) {
+            running.hide()
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+    }
+
     private func stayHidden(_ running: NSRunningApplication) async throws {
         for _ in 0..<60 where !running.isHidden { try await heldHidden(running, 5) }
     }
@@ -826,22 +833,27 @@ final class AppHand {
             try await click?()
             return try await work()
         }
-        let before = windows(running).count
+        let before = windows(running)
         try await click?()
         try await stayHidden(running)
         do { try await work() } catch {
             await reveal(running)
             throw error
         }
-        for beat in 0..<24 {
-            try await heldHidden(running, 25)
-            if beat > 5, windows(running).count != before { break }
+        for beat in 0..<120 {
+            try await heldDown(running, 25)
+            let now = windows(running)
+            if beat > 5, now.contains(where: { one in !before.contains { CFEqual($0, one) } }) { break }
+            let still = now.count == before.count && now.allSatisfy { one in before.contains { CFEqual($0, one) } }
+            if beat > (click == nil ? 24 : 48), still { break }
         }
-        for _ in 0..<12 {
-            let out = windows(running).filter { !isAside($0) }
-            if out.isEmpty { break }
+        var calm = 0
+        for _ in 0..<100 where calm < 20 {
+            let out = windows(running).filter { !isAside($0) } + strays(running)
+            calm = out.isEmpty ? calm + 1 : 0
             out.forEach(putAside)
-            try await heldHidden(running, 25)
+            Self.trace("rideau calme \(calm) AX \(windows(running).map { toldArea($0) ?? .zero })")
+            try await heldDown(running, 25)
         }
         guard windows(running).allSatisfy(isAside) else { return }
         await reveal(running)
@@ -2258,6 +2270,20 @@ final class AppHand {
         awakened.insert(window)
         try await MirrorScreen.tap(pid, window, at: at, count: 1, right: false)
         try await Task.sleep(nanoseconds: 200_000_000)
+    }
+
+    private func strikeBehind(_ name: String, _ window: CGWindowID, _ at: CGPoint, _ target: AXUIElement?) async throws {
+        let running = try app(name), before = windows(running)
+        guard stage.frame != nil, !borrowed.contains(name), !given.contains(name), !shared.contains(name), !running.isHidden else {
+            return try await strike(name, window, at, target, patient: false)
+        }
+        try await MirrorScreen.tapBehind(running.processIdentifier, window, at: at) { try await self.stayHidden(running) }
+        for _ in 0..<24 {
+            try await heldDown(running, 25)
+            let now = windows(running)
+            if now.count != before.count || !now.allSatisfy({ one in before.contains { CFEqual($0, one) } }) { return }
+        }
+        if let target { AXUIElementPerformAction(target, kAXPressAction as CFString) }
     }
 
     private func hasKeyboard(_ name: String, _ field: AXUIElement) -> Bool {

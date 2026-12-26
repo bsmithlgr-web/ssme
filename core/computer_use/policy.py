@@ -54,7 +54,7 @@ _LABELS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("submit", re.compile(r"^(soumettre|submit|valider|confirmer|confirm|finaliser|finalize|signer|sign)\b")),
     ("share", re.compile(r"^(partager avec|share with|inviter|invite)\b")),
 )
-_COMPOSER = re.compile(r"\b(message|repl|repon|comment|chat|tweet|post|mail|e-mail|corps|body)")
+_COMPOSER = re.compile(r"\b(message|repl|repon|comment|chat|tweet|post|mail|e-mail|corps|body)|^(type|write|ecri(re|s|vez)|escrib\w*|escrev\w*|digite) (to|a|au|aux|para)\b")
 _GENERIC = frozenset({"submit"})
 
 
