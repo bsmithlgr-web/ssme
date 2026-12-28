@@ -13,6 +13,9 @@ It is a set of hands, not an assistant. You say what you want done, by text or b
 <p align="center"><img src="docs/demo_en.gif" width="480" alt="You ask for a budget, SSME makes it in its reflection, you say show me, and the result comes to your screen."></p>
 <p align="center"><sub>An illustration of the idea, not a recording of the screen.</sub></p>
 
+<p align="center"><img src="docs/explained.png" width="760" alt="Three steps. You ask for a travel budget. SSME makes it in Numbers, in its mirror. You say show me, and the finished budget comes to your screen."></p>
+<p align="center"><sub>The two windows are real captures of SSME at work.</sub></p>
+
 ## What it does
 
 - **Browser.** A hidden Chromium with its own profile: pages, forms, tables, drag and drop, downloads.
